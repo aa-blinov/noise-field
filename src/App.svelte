@@ -213,7 +213,7 @@
 
   <!-- Minimal top status pill -->
   <header
-    class="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between p-4 transition-opacity duration-300 sm:p-5 {hudHidden
+    class="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))] transition-opacity duration-300 sm:p-5 {hudHidden
       ? 'opacity-0'
       : 'opacity-100'}"
   >
@@ -313,8 +313,8 @@
       </div>
 
       <div class="grid grid-cols-1 gap-2.5 border-t border-white/10 pt-2 sm:grid-cols-2 sm:gap-3 sm:pt-2.5 lg:grid-cols-4">
-        <div class="flex items-center gap-2">
-          <Volume2 class="h-3.5 w-3.5 shrink-0 text-white/60" />
+        <div class="flex items-end gap-2 pb-0.5">
+          <Volume2 class="mb-1.5 h-3.5 w-3.5 shrink-0 text-white/60" />
           <div class="flex-1">
             <Slider
               aria-label="Volume"
@@ -328,10 +328,10 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-end gap-2 pb-0.5">
           <span
             use:tooltip={{ text: 'Low-pass warmth filter cutoff (Hz)' }}
-            class="shrink-0 cursor-help text-[10px] uppercase tracking-wider text-white/60 underline decoration-dotted decoration-white/30 underline-offset-2"
+            class="mb-1.5 shrink-0 cursor-help text-[10px] uppercase tracking-wider text-white/60 underline decoration-dotted decoration-white/30 underline-offset-2"
           >Warmth</span>
           <div class="flex-1">
             <Slider

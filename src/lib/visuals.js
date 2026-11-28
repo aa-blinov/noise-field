@@ -1,5 +1,8 @@
 export const VISUAL_MODES = [
   { id: 'aurora', label: 'Aurora' },
+  { id: 'nebula', label: 'Nebula' },
+  { id: 'caustics', label: 'Caustics' },
+  { id: 'orbit', label: 'Orbit' },
   { id: 'particles', label: 'Drift' },
   { id: 'rings', label: 'Ripples' },
   { id: 'horizon', label: 'Horizon' }
@@ -162,6 +165,80 @@ export function renderVisualFrame({ ctx, width, height, time, mode, paletteKey, 
       ctx.closePath();
       ctx.strokeStyle = pal.colors[rIdx % pal.colors.length] + '66';
       ctx.lineWidth = 1.4 + energy * 1.8;
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+
+  if (mode === 'nebula') {
+    // Slow meditative breathing halos (~0.12 Hz breathing rhythm)
+    ctx.globalCompositeOperation = 'lighter';
+    const breath = 0.5 + 0.5 * Math.sin(time * 0.45);
+    const minDim = Math.min(width, height);
+    for (let k = 0; k < 3; k += 1) {
+      const energy = k === 0 ? low : k === 1 ? mid : high;
+      const cx = width * (0.5 + 0.14 * Math.sin(time * 0.14 + k * 2.1));
+      const cy = height * (0.48 + 0.1 * Math.cos(time * 0.11 + k * 1.7));
+      const r = minDim * (0.24 + k * 0.1 + breath * 0.11 + energy * 0.08);
+      const grad = ctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+      const col = pal.colors[k % pal.colors.length];
+      grad.addColorStop(0, col + '55');
+      grad.addColorStop(0.55, col + '1c');
+      grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+
+  if (mode === 'caustics') {
+    // Meditative water-silk interference ribbons
+    ctx.globalCompositeOperation = 'lighter';
+    for (let s = 0; s < 5; s += 1) {
+      const energy = s % 2 === 0 ? low : mid;
+      ctx.beginPath();
+      const baseY = height * (0.2 + s * 0.15);
+      for (let x = 0; x <= width; x += 12) {
+        const y =
+          baseY +
+          Math.sin(x * 0.004 + time * (0.22 + s * 0.04) + s) * (24 + energy * 38) +
+          Math.cos(x * 0.009 - time * 0.17 + s * 1.3) * 14;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = pal.colors[s % pal.colors.length] + '55';
+      ctx.lineWidth = 1.8 + energy * 2.2;
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+
+  if (mode === 'orbit') {
+    // Hypnotic slow Lissajous phase orbits with soft glowing trails
+    ctx.globalCompositeOperation = 'lighter';
+    const cx = width * 0.5;
+    const cy = height * 0.48;
+    const rx = width * 0.32;
+    const ry = height * 0.28;
+    for (let k = 0; k < 3; k += 1) {
+      const t = time * (0.22 + k * 0.06);
+      const energy = k === 0 ? low : k === 1 ? mid : high;
+      ctx.beginPath();
+      const segs = 120;
+      for (let i = 0; i <= segs; i += 1) {
+        const p = t + (i / segs) * Math.PI * 2;
+        const x = cx + Math.sin(p * (2 + k) + time * 0.08) * rx * (0.75 + energy * 0.25);
+        const y = cy + Math.cos(p * (3 + k) - time * 0.06) * ry * (0.75 + energy * 0.25);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = pal.colors[k % pal.colors.length] + '44';
+      ctx.lineWidth = 1.3 + energy * 1.5;
       ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
