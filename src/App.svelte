@@ -23,6 +23,7 @@
   let toneHz = 12000;
   let hudHidden = false;
   let isFullscreen = false;
+  let canFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
   let sleepMinutes = 0; // 0 = off, 15, 30, 60
   let sleepRemainingSec = 0;
 
@@ -205,7 +206,7 @@
   <canvas
     bind:this={canvasEl}
     on:click={() => {
-      if (hudHidden) hudHidden = false;
+      hudHidden = !hudHidden;
     }}
     class="fixed inset-0 h-full w-full"
   ></canvas>
@@ -243,18 +244,20 @@
         <span class="hidden sm:inline">Screensaver</span>
       </button>
 
-      <button
-        type="button"
-        use:tooltip={{ text: 'Toggle fullscreen [F]' }}
-        on:click={toggleFullscreen}
-        class="flex items-center gap-1.5 rounded-ui border border-white/10 bg-black/45 px-2.5 py-1.5 text-xs text-white/80 backdrop-blur-md transition-colors hover:border-white/30 hover:text-white"
-      >
-        {#if isFullscreen}
-          <Minimize2 class="h-3.5 w-3.5" />
-        {:else}
-          <Maximize2 class="h-3.5 w-3.5" />
-        {/if}
-      </button>
+      {#if canFullscreen}
+        <button
+          type="button"
+          use:tooltip={{ text: 'Toggle fullscreen [F]' }}
+          on:click={toggleFullscreen}
+          class="flex items-center gap-1.5 rounded-ui border border-white/10 bg-black/45 px-2.5 py-1.5 text-xs text-white/80 backdrop-blur-md transition-colors hover:border-white/30 hover:text-white"
+        >
+          {#if isFullscreen}
+            <Minimize2 class="h-3.5 w-3.5" />
+          {:else}
+            <Maximize2 class="h-3.5 w-3.5" />
+          {/if}
+        </button>
+      {/if}
     </div>
   </header>
 
@@ -273,7 +276,7 @@
 
   <!-- Floating translucent control dock -->
   <div
-    class="fixed inset-x-0 bottom-0 z-20 flex justify-center p-2.5 transition-all duration-300 sm:p-5 {hudHidden
+    class="fixed inset-x-0 bottom-0 z-20 flex justify-center p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-all duration-300 sm:p-5 {hudHidden
       ? 'pointer-events-none translate-y-4 opacity-0'
       : 'translate-y-0 opacity-100'}"
   >
