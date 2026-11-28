@@ -10,6 +10,16 @@ export const SCENE_PRESETS = [
     desc: 'Steady rainfall against a windowpane'
   },
   {
+    id: 'storm',
+    label: 'Storm',
+    noise: 'brown',
+    toneHz: 2600,
+    swell: 0.45,
+    visual: 'aurora',
+    palette: 'nord',
+    desc: 'Heavy downpour with deep rolling thunder'
+  },
+  {
     id: 'snow',
     label: 'Snow',
     noise: 'brown',
@@ -32,12 +42,12 @@ export const SCENE_PRESETS = [
   {
     id: 'campfire',
     label: 'Campfire',
-    noise: 'velvet',
-    toneHz: 2400,
-    swell: 0.18,
+    noise: 'fire',
+    toneHz: 3200,
+    swell: 0.22,
     visual: 'nebula',
     palette: 'ember',
-    desc: 'Warm crackling embers & hearth glow'
+    desc: 'Warm flame roar with sparse crackling wood pops'
   },
   {
     id: 'ocean',
@@ -48,6 +58,36 @@ export const SCENE_PRESETS = [
     visual: 'rings',
     palette: 'aurora',
     desc: 'Rolling surf with slow tidal swells'
+  },
+  {
+    id: 'waterfall',
+    label: 'Waterfall',
+    noise: 'pink',
+    toneHz: 7500,
+    swell: 0.08,
+    visual: 'horizon',
+    palette: 'bio',
+    desc: 'Rich, bright rushing water masking all distractions'
+  },
+  {
+    id: 'cabin',
+    label: 'Cabin',
+    noise: 'brown',
+    toneHz: 380,
+    swell: 0.05,
+    visual: 'nebula',
+    palette: 'nord',
+    desc: 'Deep airplane cabin / night-train low rumble'
+  },
+  {
+    id: 'vinyl',
+    label: 'Vinyl',
+    noise: 'velvet',
+    toneHz: 4200,
+    swell: 0,
+    visual: 'orbit',
+    palette: 'ember',
+    desc: 'Soft analog tape hiss & warm vinyl texture'
   },
   {
     id: 'cosmos',
@@ -129,6 +169,8 @@ class NoiseWorkletProcessor extends AudioWorkletProcessor {
     this.prevWhiteL = 0;
     this.velvetStepL = 0;
     this.velvetNextL = 12;
+    this.crackleEnvL = 0;
+    this.cracklePrevL = 0;
 
     // Right channel states (independent for true stereo)
     this.p0R = 0; this.p1R = 0; this.p2R = 0; this.p3R = 0; this.p4R = 0; this.p5R = 0; this.p6R = 0;
@@ -137,6 +179,8 @@ class NoiseWorkletProcessor extends AudioWorkletProcessor {
     this.prevWhiteR = 0;
     this.velvetStepR = 0;
     this.velvetNextR = 17;
+    this.crackleEnvR = 0;
+    this.cracklePrevR = 0;
 
     this.velvetGrid = Math.max(4, Math.floor(sampleRate / 1800));
 
@@ -226,6 +270,25 @@ class NoiseWorkletProcessor extends AudioWorkletProcessor {
         const wR = Math.random() * 2 - 1;
         sR = (wR - this.prevWhiteR) * 0.28;
         this.prevWhiteR = wR;
+      } else if (type === 'fire') {
+        // Real campfire: warm low brown flame bed + sparse decaying wood crackles
+        const wL = Math.random() * 2 - 1;
+        this.brownL = (this.brownL + 0.015 * wL) / 1.015;
+        if (Math.random() < 0.00022) this.crackleEnvL = 0.45 + Math.random() * 0.55;
+        const popL = (Math.random() * 2 - 1) * this.crackleEnvL;
+        const crispL = popL - this.cracklePrevL * 0.65;
+        this.cracklePrevL = popL;
+        this.crackleEnvL *= 0.985;
+        sL = this.brownL * 1.6 + crispL * 0.55;
+
+        const wR = Math.random() * 2 - 1;
+        this.brownR = (this.brownR + 0.015 * wR) / 1.015;
+        if (Math.random() < 0.00022) this.crackleEnvR = 0.45 + Math.random() * 0.55;
+        const popR = (Math.random() * 2 - 1) * this.crackleEnvR;
+        const crispR = popR - this.cracklePrevR * 0.65;
+        this.cracklePrevR = popR;
+        this.crackleEnvR *= 0.985;
+        sR = this.brownR * 1.6 + crispR * 0.55;
       } else {
         // Velvet noise: sparse random +-1 impulses
         if (this.velvetStepL === this.velvetNextL) {
