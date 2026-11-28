@@ -190,16 +190,19 @@ export class NoiseEngine {
   createStereoBuffer(type) {
     const sr = this.ctx.sampleRate;
     const len = sr * 6; // 6-second stereo loop
+    const fade = 4096;
     const buffer = this.ctx.createBuffer(2, len, sr);
     for (let ch = 0; ch < 2; ch += 1) {
-      const samples = generateNoiseSamples(type, len, sr);
-      // Crossfade last 2048 samples into start for click-free looping
-      const fade = 2048;
+      const raw = generateNoiseSamples(type, len + fade, sr);
+      const out = raw.subarray(0, len);
+      // Equal-power crossfade tail (len..len+fade) into head (0..fade) for a seamless zero-click loop
       for (let i = 0; i < fade; i += 1) {
         const t = i / fade;
-        samples[i] = samples[i] * t + samples[len - fade + i] * (1 - t);
+        const a = Math.sin(t * Math.PI * 0.5);
+        const b = Math.cos(t * Math.PI * 0.5);
+        out[i] = out[i] * a + raw[len + i] * b;
       }
-      buffer.copyToChannel(samples, ch);
+      buffer.copyToChannel(out, ch);
     }
     return buffer;
   }

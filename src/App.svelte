@@ -116,11 +116,17 @@
     scheduleIdleHide();
   }
 
+  let lastWidth = 0;
+  let lastHeight = 0;
+
   function resizeCanvas() {
     if (!canvasEl) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth;
     const h = window.innerHeight;
+    if (w === lastWidth && h === lastHeight) return;
+    lastWidth = w;
+    lastHeight = h;
     canvasEl.width = Math.floor(w * dpr);
     canvasEl.height = Math.floor(h * dpr);
     if (ctx) {
@@ -195,7 +201,7 @@
 
 <svelte:window on:mousemove={wakeHud} on:touchstart={wakeHud} />
 
-<div class="relative h-screen w-screen overflow-hidden font-mono select-none">
+<div class="relative h-[100dvh] w-screen overflow-hidden font-mono select-none">
   <canvas
     bind:this={canvasEl}
     on:click={() => {
@@ -267,13 +273,13 @@
 
   <!-- Floating translucent control dock -->
   <div
-    class="fixed inset-x-0 bottom-0 z-20 flex justify-center p-3 transition-all duration-300 sm:p-5 {hudHidden
+    class="fixed inset-x-0 bottom-0 z-20 flex justify-center p-2.5 transition-all duration-300 sm:p-5 {hudHidden
       ? 'pointer-events-none translate-y-4 opacity-0'
       : 'translate-y-0 opacity-100'}"
   >
-    <div class="w-full max-w-4xl space-y-3 rounded-ui border border-white/10 bg-black/55 p-3.5 text-white/90 shadow-2xl backdrop-blur-xl sm:p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5">
+    <div class="w-full max-w-4xl space-y-2.5 rounded-ui border border-white/10 bg-black/55 p-3 text-white/90 shadow-2xl backdrop-blur-xl sm:space-y-3 sm:p-4">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-1.5">
           <Button variant={playing ? 'secondary' : 'primary'} size="sm" on:click={togglePlay}>
             {#if playing}
               <Pause class="h-3.5 w-3.5" />
@@ -284,13 +290,13 @@
             {/if}
           </Button>
 
-          <div class="flex flex-wrap gap-1">
+          <div class="flex flex-1 gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {#each NOISE_TYPES as n}
               <button
                 type="button"
                 use:tooltip={{ text: `${n.label} (${n.slope}): ${n.desc}` }}
                 on:click={() => selectNoise(n.id)}
-                class="rounded-ui border px-2 py-1 text-[11px] transition-colors {noiseType === n.id
+                class="shrink-0 rounded-ui border px-2 py-1 text-[11px] transition-colors {noiseType === n.id
                   ? 'border-white/50 bg-white/15 font-semibold text-white'
                   : 'border-white/10 bg-transparent text-white/60 hover:border-white/25 hover:text-white'}"
               >
@@ -300,10 +306,10 @@
           </div>
         </div>
 
-        <span class="text-[11px] text-white/50">{activeNoise.desc}</span>
+        <span class="hidden text-[11px] text-white/50 sm:inline">{activeNoise.desc}</span>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 border-t border-white/10 pt-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid grid-cols-1 gap-2.5 border-t border-white/10 pt-2 sm:grid-cols-2 sm:gap-3 sm:pt-2.5 lg:grid-cols-4">
         <div class="flex items-center gap-2">
           <Volume2 class="h-3.5 w-3.5 shrink-0 text-white/60" />
           <div class="flex-1">
@@ -337,12 +343,12 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1">
+        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {#each VISUAL_MODES as vm}
             <button
               type="button"
               on:click={() => (visualMode = vm.id)}
-              class="rounded-ui border px-2 py-1 text-[10px] uppercase tracking-wider transition-colors {visualMode === vm.id
+              class="shrink-0 rounded-ui border px-2 py-1 text-[10px] uppercase tracking-wider transition-colors {visualMode === vm.id
                 ? 'border-white/45 bg-white/15 font-semibold text-white'
                 : 'border-white/10 text-white/55 hover:text-white'}"
             >
@@ -351,12 +357,12 @@
           {/each}
         </div>
 
-        <div class="flex flex-wrap items-center justify-end gap-1">
+        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-end sm:overflow-visible sm:pb-0">
           {#each Object.entries(PALETTES) as [key, pal]}
             <button
               type="button"
               on:click={() => (paletteKey = key)}
-              class="flex items-center gap-1 rounded-ui border px-2 py-1 text-[10px] transition-colors {paletteKey === key
+              class="flex shrink-0 items-center gap-1 rounded-ui border px-2 py-1 text-[10px] transition-colors {paletteKey === key
                 ? 'border-white/45 bg-white/15 font-semibold text-white'
                 : 'border-white/10 text-white/55 hover:text-white'}"
             >
