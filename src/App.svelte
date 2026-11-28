@@ -239,7 +239,6 @@
       : 'opacity-100'}"
   >
     <div class="pointer-events-auto flex items-center gap-2.5 rounded-ui border border-white/10 bg-black/45 px-3 py-1.5 text-xs text-white/90 backdrop-blur-md">
-      <span class="h-2 w-2 rounded-full {playing ? 'animate-pulse bg-emerald-400' : 'bg-white/30'}"></span>
       <span class="font-semibold tracking-wide">noise-field</span>
       <span class="hidden text-white/50 sm:inline">| {activeNoise.label} ({activeNoise.formula}, {activeNoise.slope})</span>
     </div>
