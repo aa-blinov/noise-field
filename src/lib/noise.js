@@ -1,3 +1,66 @@
+export const SCENE_PRESETS = [
+  {
+    id: 'rain',
+    label: 'Rain',
+    noise: 'pink',
+    toneHz: 3800,
+    swell: 0.12,
+    visual: 'caustics',
+    palette: 'nord',
+    desc: 'Steady rainfall against a windowpane'
+  },
+  {
+    id: 'snow',
+    label: 'Snow',
+    noise: 'brown',
+    toneHz: 1100,
+    swell: 0,
+    visual: 'particles',
+    palette: 'mono',
+    desc: 'Hushed winter snowfall & drifting flakes'
+  },
+  {
+    id: 'forest',
+    label: 'Forest',
+    noise: 'pink',
+    toneHz: 2100,
+    swell: 0.35,
+    visual: 'aurora',
+    palette: 'bio',
+    desc: 'Slow wind breathing through pine canopies'
+  },
+  {
+    id: 'campfire',
+    label: 'Campfire',
+    noise: 'velvet',
+    toneHz: 2400,
+    swell: 0.18,
+    visual: 'nebula',
+    palette: 'ember',
+    desc: 'Warm crackling embers & hearth glow'
+  },
+  {
+    id: 'ocean',
+    label: 'Ocean',
+    noise: 'brown',
+    toneHz: 950,
+    swell: 0.55,
+    visual: 'rings',
+    palette: 'aurora',
+    desc: 'Rolling surf with slow tidal swells'
+  },
+  {
+    id: 'cosmos',
+    label: 'Cosmos',
+    noise: 'grey',
+    toneHz: 1600,
+    swell: 0.1,
+    visual: 'orbit',
+    palette: 'aurora',
+    desc: 'Equal-loudness deep ambient drone'
+  }
+];
+
 export const NOISE_TYPES = [
   {
     id: 'white',
@@ -286,6 +349,9 @@ export class NoiseEngine {
     this.type = 'pink';
     this.volume = 0.45;
     this.toneHz = 12000;
+    this.swell = 0;
+    this.lfo = null;
+    this.lfoGain = null;
   }
 
   async init() {
@@ -315,6 +381,16 @@ export class NoiseEngine {
       this.toneFilter.type = 'lowpass';
       this.toneFilter.frequency.value = this.toneHz;
       this.toneFilter.Q.value = 0.5;
+
+      // Subtle slow LFO for natural wind/ocean swells
+      this.lfo = this.ctx.createOscillator();
+      this.lfo.type = 'sine';
+      this.lfo.frequency.value = 0.09;
+      this.lfoGain = this.ctx.createGain();
+      this.lfoGain.gain.value = 0;
+      this.lfo.connect(this.lfoGain);
+      this.lfoGain.connect(this.toneFilter.frequency);
+      this.lfo.start();
 
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.0001;
@@ -435,6 +511,19 @@ export class NoiseEngine {
     this.toneHz = Math.max(200, Math.min(18000, Number(hz)));
     if (this.ctx && this.toneFilter) {
       this.toneFilter.frequency.setTargetAtTime(this.toneHz, this.ctx.currentTime, 0.06);
+      this.updateSwell();
+    }
+  }
+
+  setSwell(amount) {
+    this.swell = Math.max(0, Math.min(1, Number(amount) || 0));
+    this.updateSwell();
+  }
+
+  updateSwell() {
+    if (this.ctx && this.lfoGain) {
+      const depth = this.toneHz * 0.42 * this.swell;
+      this.lfoGain.gain.setTargetAtTime(depth, this.ctx.currentTime, 0.15);
     }
   }
 

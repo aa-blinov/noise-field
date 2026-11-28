@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { Button, Slider, tooltip } from '@monos/ui';
   import { Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Timer, Volume2 } from 'lucide-svelte';
-  import { NOISE_TYPES, NoiseEngine } from './lib/noise.js';
+  import { NOISE_TYPES, NoiseEngine, SCENE_PRESETS } from './lib/noise.js';
   import { PALETTES, VISUAL_MODES, createParticles, renderVisualFrame } from './lib/visuals.js';
 
   const engine = new NoiseEngine();
@@ -17,6 +17,7 @@
 
   let playing = false;
   let noiseType = 'pink';
+  let activeScene = '';
   let visualMode = 'aurora';
   let paletteKey = 'aurora';
   let volume = 45;
@@ -42,11 +43,30 @@
   }
 
   function selectNoise(id) {
+    activeScene = '';
     noiseType = id;
+    engine.setSwell(0);
     if (playing) {
       engine.setType(id);
     } else {
       togglePlay();
+    }
+  }
+
+  function applyScene(scene) {
+    activeScene = scene.id;
+    noiseType = scene.noise;
+    toneHz = scene.toneHz;
+    visualMode = scene.visual;
+    paletteKey = scene.palette;
+    engine.setToneHz(scene.toneHz);
+    engine.setSwell(scene.swell);
+    if (playing) {
+      engine.setType(scene.noise);
+    } else {
+      engine.setVolume(volume / 100);
+      void engine.start(scene.noise);
+      playing = true;
     }
   }
 
@@ -310,6 +330,22 @@
         </div>
 
         <span class="hidden text-[11px] text-white/50 sm:inline">{activeNoise.desc}</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto border-t border-white/10 pt-2 pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <span class="shrink-0 text-[10px] uppercase tracking-wider text-white/45">Scenes</span>
+        {#each SCENE_PRESETS as scene}
+          <button
+            type="button"
+            use:tooltip={{ text: scene.desc }}
+            on:click={() => applyScene(scene)}
+            class="shrink-0 rounded-ui border px-2 py-0.5 text-[10px] transition-colors {activeScene === scene.id
+              ? 'border-white/50 bg-white/15 font-semibold text-white'
+              : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white'}"
+          >
+            {scene.label}
+          </button>
+        {/each}
       </div>
 
       <div class="grid grid-cols-1 gap-2.5 border-t border-white/10 pt-2 sm:grid-cols-2 sm:gap-3 sm:pt-2.5 lg:grid-cols-4">
