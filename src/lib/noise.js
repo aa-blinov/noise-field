@@ -50,12 +50,156 @@ export const NOISE_TYPES = [
   }
 ];
 
+// Dedicated real-time AudioWorklet processor:
+// - Zero memory allocations inside process() -> zero GC dropouts
+// - Independent L/R filter states -> true uncorrelated stereo, zero loop seams
+const WORKLET_CODE = `
+class NoiseWorkletProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.type = 'pink';
+
+    // Left channel states
+    this.p0L = 0; this.p1L = 0; this.p2L = 0; this.p3L = 0; this.p4L = 0; this.p5L = 0; this.p6L = 0;
+    this.brownL = 0;
+    this.prevPinkL = 0;
+    this.prevWhiteL = 0;
+    this.velvetStepL = 0;
+    this.velvetNextL = 12;
+
+    // Right channel states (independent for true stereo)
+    this.p0R = 0; this.p1R = 0; this.p2R = 0; this.p3R = 0; this.p4R = 0; this.p5R = 0; this.p6R = 0;
+    this.brownR = 0;
+    this.prevPinkR = 0;
+    this.prevWhiteR = 0;
+    this.velvetStepR = 0;
+    this.velvetNextR = 17;
+
+    this.velvetGrid = Math.max(4, Math.floor(sampleRate / 1800));
+
+    this.port.onmessage = (e) => {
+      if (e.data && e.data.type) {
+        this.type = e.data.type;
+      }
+    };
+  }
+
+  process(inputs, outputs) {
+    const out = outputs[0];
+    if (!out || out.length === 0) return true;
+    const chL = out[0];
+    const chR = out.length > 1 ? out[1] : null;
+    const n = chL.length;
+    const type = this.type;
+
+    for (let i = 0; i < n; i++) {
+      let sL = 0;
+      let sR = 0;
+
+      if (type === 'white' || type === 'grey') {
+        sL = (Math.random() * 2 - 1) * 0.42;
+        sR = (Math.random() * 2 - 1) * 0.42;
+      } else if (type === 'pink') {
+        const wL = Math.random() * 2 - 1;
+        this.p0L = 0.99886 * this.p0L + wL * 0.0555179;
+        this.p1L = 0.99332 * this.p1L + wL * 0.0750759;
+        this.p2L = 0.96900 * this.p2L + wL * 0.1538520;
+        this.p3L = 0.86650 * this.p3L + wL * 0.3104856;
+        this.p4L = 0.55000 * this.p4L + wL * 0.5329522;
+        this.p5L = -0.7616 * this.p5L - wL * 0.0168980;
+        sL = (this.p0L + this.p1L + this.p2L + this.p3L + this.p4L + this.p5L + this.p6L + wL * 0.5362) * 0.065;
+        this.p6L = wL * 0.115926;
+
+        const wR = Math.random() * 2 - 1;
+        this.p0R = 0.99886 * this.p0R + wR * 0.0555179;
+        this.p1R = 0.99332 * this.p1R + wR * 0.0750759;
+        this.p2R = 0.96900 * this.p2R + wR * 0.1538520;
+        this.p3R = 0.86650 * this.p3R + wR * 0.3104856;
+        this.p4R = 0.55000 * this.p4R + wR * 0.5329522;
+        this.p5R = -0.7616 * this.p5R - wR * 0.0168980;
+        sR = (this.p0R + this.p1R + this.p2R + this.p3R + this.p4R + this.p5R + this.p6R + wR * 0.5362) * 0.065;
+        this.p6R = wR * 0.115926;
+      } else if (type === 'brown') {
+        const wL = Math.random() * 2 - 1;
+        this.brownL = (this.brownL + 0.02 * wL) / 1.02;
+        sL = this.brownL * 2.5;
+        if (sL > 0.95) sL = 0.95;
+        else if (sL < -0.95) sL = -0.95;
+
+        const wR = Math.random() * 2 - 1;
+        this.brownR = (this.brownR + 0.02 * wR) / 1.02;
+        sR = this.brownR * 2.5;
+        if (sR > 0.95) sR = 0.95;
+        else if (sR < -0.95) sR = -0.95;
+      } else if (type === 'blue') {
+        const wL = Math.random() * 2 - 1;
+        this.p0L = 0.99886 * this.p0L + wL * 0.0555179;
+        this.p1L = 0.99332 * this.p1L + wL * 0.0750759;
+        this.p2L = 0.96900 * this.p2L + wL * 0.1538520;
+        this.p3L = 0.86650 * this.p3L + wL * 0.3104856;
+        this.p4L = 0.55000 * this.p4L + wL * 0.5329522;
+        this.p5L = -0.7616 * this.p5L - wL * 0.0168980;
+        const pinkL = (this.p0L + this.p1L + this.p2L + this.p3L + this.p4L + this.p5L + this.p6L + wL * 0.5362) * 0.065;
+        this.p6L = wL * 0.115926;
+        sL = (pinkL - this.prevPinkL) * 2.2;
+        this.prevPinkL = pinkL;
+
+        const wR = Math.random() * 2 - 1;
+        this.p0R = 0.99886 * this.p0R + wR * 0.0555179;
+        this.p1R = 0.99332 * this.p1R + wR * 0.0750759;
+        this.p2R = 0.96900 * this.p2R + wR * 0.1538520;
+        this.p3R = 0.86650 * this.p3R + wR * 0.3104856;
+        this.p4R = 0.55000 * this.p4R + wR * 0.5329522;
+        this.p5R = -0.7616 * this.p5R - wR * 0.0168980;
+        const pinkR = (this.p0R + this.p1R + this.p2R + this.p3R + this.p4R + this.p5R + this.p6R + wR * 0.5362) * 0.065;
+        this.p6R = wR * 0.115926;
+        sR = (pinkR - this.prevPinkR) * 2.2;
+        this.prevPinkR = pinkR;
+      } else if (type === 'violet') {
+        const wL = Math.random() * 2 - 1;
+        sL = (wL - this.prevWhiteL) * 0.28;
+        this.prevWhiteL = wL;
+
+        const wR = Math.random() * 2 - 1;
+        sR = (wR - this.prevWhiteR) * 0.28;
+        this.prevWhiteR = wR;
+      } else {
+        // Velvet noise: sparse random +-1 impulses
+        if (this.velvetStepL === this.velvetNextL) {
+          sL = Math.random() < 0.5 ? 0.65 : -0.65;
+        }
+        this.velvetStepL++;
+        if (this.velvetStepL >= this.velvetGrid) {
+          this.velvetStepL = 0;
+          this.velvetNextL = Math.floor(Math.random() * this.velvetGrid);
+        }
+
+        if (this.velvetStepR === this.velvetNextR) {
+          sR = Math.random() < 0.5 ? 0.65 : -0.65;
+        }
+        this.velvetStepR++;
+        if (this.velvetStepR >= this.velvetGrid) {
+          this.velvetStepR = 0;
+          this.velvetNextR = Math.floor(Math.random() * this.velvetGrid);
+        }
+      }
+
+      chL[i] = sL;
+      if (chR) chR[i] = sR;
+    }
+
+    return true;
+  }
+}
+registerProcessor('noise-worklet-processor', NoiseWorkletProcessor);
+`;
+
 export function generateNoiseSamples(type, length, sampleRate = 48000) {
   const out = new Float32Array(length);
 
   if (type === 'white' || type === 'grey') {
     for (let i = 0; i < length; i += 1) {
-      out[i] = (Math.random() * 2 - 1) * 0.45;
+      out[i] = (Math.random() * 2 - 1) * 0.42;
     }
     return out;
   }
@@ -87,7 +231,7 @@ export function generateNoiseSamples(type, length, sampleRate = 48000) {
     for (let i = 0; i < length; i += 1) {
       const w = Math.random() * 2 - 1;
       last = (last + 0.02 * w) / 1.02;
-      out[i] = Math.max(-0.95, Math.min(0.95, last * 2.6));
+      out[i] = Math.max(-0.95, Math.min(0.95, last * 2.5));
     }
     return out;
   }
@@ -112,7 +256,6 @@ export function generateNoiseSamples(type, length, sampleRate = 48000) {
     return out;
   }
 
-  // Velvet noise: sparse impulses (~1800/sec)
   const grid = Math.max(4, Math.floor(sampleRate / 1800));
   for (let m = 0; m * grid < length; m += 1) {
     const pos = m * grid + Math.floor(Math.random() * grid);
@@ -126,7 +269,11 @@ export function generateNoiseSamples(type, length, sampleRate = 48000) {
 export class NoiseEngine {
   constructor() {
     this.ctx = null;
-    this.source = null;
+    this.workletNode = null;
+    this.workletReady = false;
+    this.workletLoading = null;
+    this.fallbackSource = null;
+
     this.masterGain = null;
     this.toneFilter = null;
     this.greyLowShelf = null;
@@ -138,10 +285,10 @@ export class NoiseEngine {
     this.playing = false;
     this.type = 'pink';
     this.volume = 0.45;
-    this.toneHz = 14000;
+    this.toneHz = 12000;
   }
 
-  init() {
+  async init() {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -184,27 +331,33 @@ export class NoiseEngine {
       this.masterGain.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
     }
-    return this.ctx;
-  }
 
-  createStereoBuffer(type) {
-    const sr = this.ctx.sampleRate;
-    const len = sr * 6; // 6-second stereo loop
-    const fade = 4096;
-    const buffer = this.ctx.createBuffer(2, len, sr);
-    for (let ch = 0; ch < 2; ch += 1) {
-      const raw = generateNoiseSamples(type, len + fade, sr);
-      const out = raw.subarray(0, len);
-      // Equal-power crossfade tail (len..len+fade) into head (0..fade) for a seamless zero-click loop
-      for (let i = 0; i < fade; i += 1) {
-        const t = i / fade;
-        const a = Math.sin(t * Math.PI * 0.5);
-        const b = Math.cos(t * Math.PI * 0.5);
-        out[i] = out[i] * a + raw[len + i] * b;
-      }
-      buffer.copyToChannel(out, ch);
+    if (!this.workletReady && !this.workletLoading && this.ctx.audioWorklet) {
+      this.workletLoading = (async () => {
+        try {
+          const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          await this.ctx.audioWorklet.addModule(url);
+          URL.revokeObjectURL(url);
+          this.workletNode = new AudioWorkletNode(this.ctx, 'noise-worklet-processor', {
+            numberOfInputs: 0,
+            numberOfOutputs: 1,
+            outputChannelCount: [2]
+          });
+          this.workletNode.connect(this.greyLowShelf);
+          this.workletNode.port.postMessage({ type: this.type });
+          this.workletReady = true;
+        } catch {
+          this.workletReady = false;
+        }
+      })();
     }
-    return buffer;
+
+    if (this.workletLoading) {
+      await this.workletLoading;
+    }
+
+    return this.ctx;
   }
 
   applyGreyEq(isGrey) {
@@ -215,44 +368,59 @@ export class NoiseEngine {
     this.greyHighShelf.gain.setTargetAtTime(isGrey ? 6.5 : 0, now, 0.08);
   }
 
-  start(type = this.type) {
-    const ctx = this.init();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
-    this.type = type;
-    this.swapSource(type);
-    this.applyGreyEq(type === 'grey');
-
-    const now = ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(Math.max(0.001, this.volume), now, 0.18);
-    this.playing = true;
-  }
-
-  swapSource(type) {
+  startFallbackBuffer(type) {
     if (!this.ctx) return;
-    if (this.source) {
+    if (this.fallbackSource) {
       try {
-        this.source.stop();
-        this.source.disconnect();
+        this.fallbackSource.stop();
+        this.fallbackSource.disconnect();
       } catch {
         // Ignore stopped source
       }
     }
+    const sr = this.ctx.sampleRate;
+    const len = sr * 6;
+    const buffer = this.ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch += 1) {
+      buffer.copyToChannel(generateNoiseSamples(type, len, sr), ch);
+    }
     const src = this.ctx.createBufferSource();
-    src.buffer = this.createStereoBuffer(type);
+    src.buffer = buffer;
     src.loop = true;
     src.connect(this.greyLowShelf);
     src.start();
-    this.source = src;
+    this.fallbackSource = src;
+  }
+
+  async start(type = this.type) {
+    this.type = type;
+    this.playing = true;
+    const ctx = await this.init();
+    if (!ctx || !this.playing) return;
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage({ type: this.type });
+    } else {
+      this.startFallbackBuffer(this.type);
+    }
+    this.applyGreyEq(this.type === 'grey');
+
+    const now = ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setTargetAtTime(Math.max(0.001, this.volume), now, 0.16);
   }
 
   setType(type) {
     this.type = type;
     if (!this.playing || !this.ctx) return;
-    this.swapSource(type);
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage({ type });
+    } else {
+      this.startFallbackBuffer(type);
+    }
     this.applyGreyEq(type === 'grey');
   }
 
@@ -275,7 +443,7 @@ export class NoiseEngine {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
+    this.masterGain.gain.setTargetAtTime(0.0001, now, 0.14);
   }
 
   getSpectrum() {
