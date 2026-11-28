@@ -17,7 +17,8 @@
 
   let playing = false;
   let noiseType = 'pink';
-  let activeScene = '';
+  let activeScene = 'rain';
+  let dockTab = 'scenes'; // 'scenes' | 'noise' | 'visuals'
   let visualMode = 'aurora';
   let paletteKey = 'aurora';
   let volume = 45;
@@ -300,9 +301,10 @@
       ? 'pointer-events-none translate-y-4 opacity-0'
       : 'translate-y-0 opacity-100'}"
   >
-    <div class="w-full max-w-4xl space-y-2.5 rounded-ui border border-white/10 bg-black/55 p-3 text-white/90 shadow-2xl backdrop-blur-xl sm:space-y-3 sm:p-4">
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-1.5">
+    <div class="w-full max-w-3xl space-y-2.5 rounded-ui border border-white/10 bg-black/60 p-3 text-white/90 shadow-2xl backdrop-blur-xl sm:p-4">
+      <!-- Top bar: Play + Mode Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
           <Button variant={playing ? 'secondary' : 'primary'} size="sm" on:click={togglePlay}>
             {#if playing}
               <Pause class="h-3.5 w-3.5" />
@@ -312,43 +314,102 @@
               <span>Play</span>
             {/if}
           </Button>
+          <span class="text-xs text-white/65">
+            {#if activeScene}
+              {SCENE_PRESETS.find((s) => s.id === activeScene)?.label}
+            {:else}
+              {activeNoise.label} ({activeNoise.formula})
+            {/if}
+          </span>
+        </div>
 
-          <div class="flex flex-1 gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div class="flex items-center gap-1 rounded-ui border border-white/10 bg-white/5 p-0.5 text-[11px]">
+          {#each [
+            { id: 'scenes', label: 'Scenes' },
+            { id: 'noise', label: 'Noise' },
+            { id: 'visuals', label: 'Visuals' }
+          ] as tab}
+            <button
+              type="button"
+              on:click={() => (dockTab = tab.id)}
+              class="rounded-ui px-2.5 py-1 transition-colors {dockTab === tab.id
+                ? 'bg-white/15 font-semibold text-white'
+                : 'text-white/55 hover:text-white'}"
+            >
+              {tab.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <!-- Active Tab Content -->
+      {#if dockTab === 'scenes'}
+        <div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          {#each SCENE_PRESETS as scene}
+            <button
+              type="button"
+              use:tooltip={{ text: scene.desc }}
+              on:click={() => applyScene(scene)}
+              class="shrink-0 rounded-ui border px-2.5 py-1 text-xs transition-colors {activeScene === scene.id
+                ? 'border-white/55 bg-white/15 font-semibold text-white'
+                : 'border-white/10 bg-white/[0.03] text-white/65 hover:border-white/25 hover:text-white'}"
+            >
+              {scene.label}
+            </button>
+          {/each}
+        </div>
+      {:else if dockTab === 'noise'}
+        <div class="space-y-1.5">
+          <div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {#each NOISE_TYPES as n}
               <button
                 type="button"
                 use:tooltip={{ text: `${n.label} (${n.slope}): ${n.desc}` }}
                 on:click={() => selectNoise(n.id)}
-                class="shrink-0 rounded-ui border px-2 py-1 text-[11px] transition-colors {noiseType === n.id
-                  ? 'border-white/50 bg-white/15 font-semibold text-white'
-                  : 'border-white/10 bg-transparent text-white/60 hover:border-white/25 hover:text-white'}"
+                class="shrink-0 rounded-ui border px-2.5 py-1 text-xs transition-colors {!activeScene && noiseType === n.id
+                  ? 'border-white/55 bg-white/15 font-semibold text-white'
+                  : 'border-white/10 bg-white/[0.03] text-white/65 hover:border-white/25 hover:text-white'}"
               >
-                {n.label}
+                {n.label} <span class="text-[10px] text-white/45">{n.formula}</span>
+              </button>
+            {/each}
+          </div>
+          <p class="text-[11px] text-white/50">{activeNoise.desc}</p>
+        </div>
+      {:else}
+        <div class="space-y-2">
+          <div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            {#each VISUAL_MODES as vm}
+              <button
+                type="button"
+                on:click={() => (visualMode = vm.id)}
+                class="shrink-0 rounded-ui border px-2.5 py-1 text-[11px] uppercase tracking-wider transition-colors {visualMode === vm.id
+                  ? 'border-white/55 bg-white/15 font-semibold text-white'
+                  : 'border-white/10 text-white/60 hover:text-white'}"
+              >
+                {vm.label}
+              </button>
+            {/each}
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            {#each Object.entries(PALETTES) as [key, pal]}
+              <button
+                type="button"
+                on:click={() => (paletteKey = key)}
+                class="flex shrink-0 items-center gap-1.5 rounded-ui border px-2.5 py-1 text-[11px] transition-colors {paletteKey === key
+                  ? 'border-white/55 bg-white/15 font-semibold text-white'
+                  : 'border-white/10 text-white/60 hover:text-white'}"
+              >
+                <span class="h-2 w-2 rounded-full" style="background: {pal.colors[0]}"></span>
+                <span>{pal.label}</span>
               </button>
             {/each}
           </div>
         </div>
+      {/if}
 
-        <span class="hidden text-[11px] text-white/50 sm:inline">{activeNoise.desc}</span>
-      </div>
-
-      <div class="flex items-center gap-1.5 overflow-x-auto border-t border-white/10 pt-2 pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-        <span class="shrink-0 text-[10px] uppercase tracking-wider text-white/45">Scenes</span>
-        {#each SCENE_PRESETS as scene}
-          <button
-            type="button"
-            use:tooltip={{ text: scene.desc }}
-            on:click={() => applyScene(scene)}
-            class="shrink-0 rounded-ui border px-2 py-0.5 text-[10px] transition-colors {activeScene === scene.id
-              ? 'border-white/50 bg-white/15 font-semibold text-white'
-              : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white'}"
-          >
-            {scene.label}
-          </button>
-        {/each}
-      </div>
-
-      <div class="grid grid-cols-1 gap-2.5 border-t border-white/10 pt-2 sm:grid-cols-2 sm:gap-3 sm:pt-2.5 lg:grid-cols-4">
+      <!-- Always-available Sliders -->
+      <div class="grid grid-cols-2 gap-3 border-t border-white/10 pt-2">
         <div class="flex items-end gap-2 pb-0.5">
           <Volume2 class="mb-1.5 h-3.5 w-3.5 shrink-0 text-white/60" />
           <div class="flex-1">
@@ -380,35 +441,6 @@
               on:input={handleToneInput}
             />
           </div>
-        </div>
-
-        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          {#each VISUAL_MODES as vm}
-            <button
-              type="button"
-              on:click={() => (visualMode = vm.id)}
-              class="shrink-0 rounded-ui border px-2 py-1 text-[10px] uppercase tracking-wider transition-colors {visualMode === vm.id
-                ? 'border-white/45 bg-white/15 font-semibold text-white'
-                : 'border-white/10 text-white/55 hover:text-white'}"
-            >
-              {vm.label}
-            </button>
-          {/each}
-        </div>
-
-        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-end sm:overflow-visible sm:pb-0">
-          {#each Object.entries(PALETTES) as [key, pal]}
-            <button
-              type="button"
-              on:click={() => (paletteKey = key)}
-              class="flex shrink-0 items-center gap-1 rounded-ui border px-2 py-1 text-[10px] transition-colors {paletteKey === key
-                ? 'border-white/45 bg-white/15 font-semibold text-white'
-                : 'border-white/10 text-white/55 hover:text-white'}"
-            >
-              <span class="h-2 w-2 rounded-full" style="background: {pal.colors[0]}"></span>
-              <span>{pal.label}</span>
-            </button>
-          {/each}
         </div>
       </div>
     </div>
